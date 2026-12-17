@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tamil Nadu State Transport Corporation - Employee Pass Portal</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+Tamil:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Top Government Header Banner -->
+    <header class="govt-header">
+        <div class="header-container">
+            <div class="logo-title-group">
+                <!-- Inline SVG of TNSTC Official Emblem (Gopuram + Wheel + TNSTC Crest) -->
+                <svg class="tn-govt-logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="60" cy="60" r="56" fill="#004d2a" stroke="#ff9933" stroke-width="3.5"/>
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="#ffc107" stroke-width="1" stroke-dasharray="3,2"/>
+                    <!-- Srivilliputhur Gopuram Silhouette -->
+                    <path d="M60 18 L43 72 L77 72 Z" fill="#ffc107"/>
+                    <path d="M60 28 L49 72 L71 72 Z" fill="#ffffff"/>
+                    <path d="M60 38 L54 72 L66 72 Z" fill="#ff9933"/>
+                    <line x1="45" y1="62" x2="75" y2="62" stroke="#004d2a" stroke-width="1.5"/>
+                    <line x1="49" y1="50" x2="71" y2="50" stroke="#004d2a" stroke-width="1.5"/>
+                    <line x1="53" y1="39" x2="67" y2="39" stroke="#004d2a" stroke-width="1.5"/>
+                    <!-- Transport Wheel Arc -->
+                    <circle cx="60" cy="76" r="10" fill="#004d2a" stroke="#ffffff" stroke-width="2"/>
+                    <circle cx="60" cy="76" r="3.5" fill="#ff9933"/>
+                    <!-- TNSTC Banner -->
+                    <rect x="24" y="88" width="72" height="16" rx="4" fill="#ff9933"/>
+                    <text x="60" y="99.5" font-family="Outfit, sans-serif" font-size="11" font-weight="800" fill="#00331b" text-anchor="middle" letter-spacing="1">TNSTC</text>
+                </svg>
+                <div class="title-texts">
+                    <h1 class="eng-title" data-key="title_main">Tamil Nadu State Transport Corporation</h1>
+                    <h2 class="tamil-title" data-key="title_sub">தமிழ்நாடு அரசுப் போக்குவரத்துக் கழகம்</h2>
+                    <span class="dept-badge" data-key="title_dept">Employee Pass Management Portal | பணியாளர் பயண அட்டை போர்டல்</span>
+                </div>
+            </div>
+            <div class="header-controls">
+                <!-- Notifications Bell (Visible when logged in) -->
+                <div id="notifBellWrapper" class="notif-wrapper hidden">
+                    <button id="notifBellBtn" class="btn btn-secondary notif-btn" title="Notifications">
+                        <span>🔔</span>
+                        <span id="notifBadge" class="notif-badge hidden">0</span>
+                    </button>
+                    <div id="notifDropdown" class="notif-dropdown hidden">
+                        <div class="notif-dropdown-header">
+                            <strong data-key="notif_title">Notifications & Alerts</strong>
+                            <button id="markAllReadBtn" class="notif-clear-btn" data-key="notif_mark_read">Mark all read</button>
+                        </div>
+                        <div id="notifList" class="notif-list"></div>
+                    </div>
+                </div>
+
+                <!-- Language Toggle Button -->
+                <button id="langToggleBtn" class="btn btn-secondary lang-btn">
+                    <span class="lang-icon">🌐</span>
+                    <span id="langLabel">தமிழ்</span>
+                </button>
+                
+                <!-- Quick Portal Selector -->
+                <select id="portalRoleSelector" class="portal-select">
+                    <option value="employee" data-key="select_employee">Employee Portal / பணியாளர்</option>
+                    <option value="conductor" data-key="select_conductor">Conductor Portal / நடத்துனர்</option>
+                    <option value="admin" data-key="select_admin">Admin Portal / நிர்வாகம்</option>
+                </select>
+
+                <!-- Logout Button -->
+                <button id="logoutBtn" class="btn btn-secondary logout-btn hidden" data-key="btn_logout">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <!-- LOGIN SECTION -->
+        <section id="loginSection" class="portal-card login-card animate-fade-in">
+            <div class="login-header">
+                <div class="login-avatar-ring">🔑</div>
+                <h3 data-key="login_heading">Sign In / உள்நுழைக</h3>
+                <p data-key="login_subheading">Access for registered TNSTC employees, conductors & admins</p>
+            </div>
+            
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="empIdInput" data-key="login_id_label">Employee ID / நடத்துனர் எண் (Emp ID)</label>
+                    <input type="text" id="empIdInput" required>
+                </div>
+                <div class="form-group">
+                    <label for="passwordInput" data-key="login_pass_label">Password / கடவுச்சொல்</label>
+                    <input type="password" id="passwordInput" required>
+                </div>
+                <div class="form-group">
+                    <label for="captchaInput" data-key="login_captcha_label">Security Captcha / பாதுகாப்பு குறியீடு</label>
+                    <div class="captcha-row">
+                        <span id="captchaDisplay" class="captcha-box">A7K9P</span>
+                        <button type="button" id="refreshCaptchaBtn" class="btn btn-secondary captcha-refresh-btn" title="Refresh Captcha">↻</button>
+                        <input type="text" id="captchaInput" placeholder="Enter code" autocomplete="off" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100" id="loginSubmitBtn" data-key="login_btn">Sign In / நுழை</button>
+            </form>
+            <div class="demo-credentials-box">
+                <small><strong>Demo IDs</strong> (Pass: <code>password123</code>): Employee <code>EMP12345</code> | Conductor <code>COND98765</code> | Admin <code>ADMIN001</code></small>
+            </div>
+            <div id="loginFeedback" class="feedback-msg error-msg hidden"></div>
+        </section>
+
+        <!-- EMPLOYEE PORTAL VIEW -->
+        <div id="employeePortal" class="dashboard-grid hidden animate-fade-in">
+            
+            <!-- Column 1: Profile & Family -->
+            <div class="dashboard-col">
+                <!-- Employee Profile Card -->
+                <section class="portal-card profile-card">
+                    <div class="card-header bg-green">
+                        <span class="card-icon">👤</span>
+                        <h4 data-key="card_emp_details">Employee Profile / பணியாளர் விபரம்</h4>
+                    </div>
+                    <div class="profile-layout">
+                        <div class="profile-photo-container">
+                            <!-- SVG Stylized Avatar representing driver/conductor -->
+                            <div class="profile-avatar-svg">
+                                <svg viewBox="0 0 100 100" width="100" height="100">
+                                    <circle cx="50" cy="50" r="48" fill="#e9ecef" stroke="#005f34" stroke-width="2"/>
+                                    <!-- Driver Cap -->
+                                    <path d="M30 35 Q50 20 70 35 L75 42 L25 42 Z" fill="#005f34"/>
+                                    <rect x="25" y="40" width="50" height="4" fill="#ff9933"/>
+                                    <circle cx="50" cy="33" r="4" fill="#ffc107"/>
+                                    <!-- Head -->
+                                    <circle cx="50" cy="52" r="16" fill="#fddcb9"/>
+                                    <!-- Eyes & Smile -->
+                                    <circle cx="45" cy="50" r="1.5" fill="#212529"/>
+                                    <circle cx="55" cy="50" r="1.5" fill="#212529"/>
+                                    <path d="M44 60 Q50 66 56 60" fill="none" stroke="#212529" stroke-width="1.5"/>
+                                    <!-- Body/Uniform (Khaki/Brown) -->
+                                    <path d="M22 85 Q50 70 78 85 L78 98 L22 98 Z" fill="#b08d57"/>
+                                    <path d="M50 70 L50 98" stroke="#ffffff" stroke-dasharray="2" stroke-width="1"/>
+                                    <!-- Badge -->
+                                    <rect x="60" y="78" width="8" height="6" fill="#ffc107" rx="1"/>
+                                </svg>
+                            </div>
+                            <span class="role-badge badge-driver" id="empRoleBadge">Driver</span>
+                        </div>
+                        <div class="profile-info">
+                            <h3 id="empName">Saravanan K.</h3>
+                            <p class="emp-meta"><strong data-key="label_emp_id">Emp ID:</strong> <span id="empIdDisplay">EMP12345</span></p>
+                            <p class="emp-meta"><strong data-key="label_branch">Branch:</strong> <span id="empBranchDisplay">Chennai Central</span></p>
+                            <p class="emp-meta"><strong data-key="label_branch_code">Branch Code:</strong> <span id="empBranchCodeDisplay">CC-01</span></p>
+                            <p class="emp-meta"><strong data-key="label_gender_age">Gender/Age:</strong> <span id="empGenderAge">Male, 44 Years</span></p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Available Kilometers Card -->
+                <section class="portal-card km-balance-card text-center">
+                    <div class="card-header bg-gold">
+                        <span class="card-icon">⚡</span>
+                        <h4 data-key="card_available_km">Available Travel Balance / அனுமதி கிலோமீட்டர்</h4>
+                    </div>
+                    <div class="km-progress-container">
+                        <div class="km-radial-wrapper">
+                            <svg class="km-radial-svg" viewBox="0 0 100 100">
+                                <circle class="km-bg" cx="50" cy="50" r="40"/>
+                                <circle id="kmProgressCircle" class="km-progress" cx="50" cy="50" r="40"/>
+                            </svg>
+                            <div class="km-text">
+                                <span id="kmCount">7950</span>
+                                <small>KM</small>
+                            </div>
+                        </div>
+                        <div class="km-labels">
+                            <p data-key="km_helper_text">Annual quota of available travel kilometers for bus employees and immediate family members.</p>
+                            <span class="quota-total" data-key="quota_max">Total Annual Quota: 8,500 KM</span>
+                            <div class="renewal-action-row">
+                                <button type="button" id="requestRenewalBtn" class="btn btn-secondary btn-sm-renewal" data-key="btn_request_renewal">🔄 Request Annual Renewal</button>
+                                <span id="renewalStatusBadge" class="renewal-status-pill hidden">Pending Approval</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Family Photo & Details Section -->
+                <section class="portal-card family-card">
+                    <div class="card-header bg-blue">
+                        <span class="card-icon">👥</span>
+                        <h4 data-key="card_family_details">Family Members / குடும்ப உறுப்பினர்கள்</h4>
+                    </div>
+                    <div class="family-content">
+                        <!-- Mock Family Photo frame -->
+                        <div class="family-photo-banner">
+                            <div class="family-photo-overlay">
+                                <span data-key="family_photo_label">🏠 Employee Family Photo</span>
+                            </div>
+                            <svg class="family-placeholder-svg" viewBox="0 0 400 150">
+                                <rect width="400" height="150" fill="#e8f5e9" rx="8"/>
+                                <!-- Trees in background -->
+                                <circle cx="50" cy="100" r="40" fill="#a5d6a7" opacity="0.3"/>
+                                <circle cx="350" cy="90" r="50" fill="#a5d6a7" opacity="0.3"/>
+                                <!-- Srivilliputhur tower outline in family background -->
+                                <path d="M200 40 L180 140 L220 140 Z" fill="#c8e6c9" opacity="0.4"/>
+                                <!-- Family shapes -->
+                                <!-- Employee (Driver) -->
+                                <circle cx="160" cy="80" r="18" fill="#fddcb9"/>
+                                <path d="M140 140 Q160 105 180 140 Z" fill="#b08d57"/>
+                                <!-- Wife -->
+                                <circle cx="205" cy="85" r="16" fill="#fedcb9"/>
+                                <path d="M185 140 Q205 110 225 140 Z" fill="#e91e63"/>
+                                <!-- Son -->
+                                <circle cx="245" cy="95" r="14" fill="#fddcb9"/>
+                                <path d="M230 140 Q245 120 260 140 Z" fill="#0288d1"/>
+                                <!-- Mother -->
+                                <circle cx="120" cy="90" r="15" fill="#fddcb9"/>
+                                <path d="M100 140 Q120 115 140 140 Z" fill="#78909c"/>
+                            </svg>
+                        </div>
+                        <div class="family-grid" id="familyListContainer">
+                            <!-- Populated dynamically via app.js -->
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Column 2: Pass Generator & Pass History -->
+            <div class="dashboard-col">
+                <!-- Pass Generation Form -->
+                <section class="portal-card generator-card">
+                    <div class="card-header bg-green-accent">
+                        <span class="card-icon">🎫</span>
+                        <h4 data-key="card_generate_pass">Generate Travel Pass / பயண அட்டை உருவாக்குதல்</h4>
+                    </div>
+                    
+                    <form id="passGeneratorForm" class="generator-form">
+                        <!-- Step 1: Select travelers -->
+                        <div class="form-section">
+                            <label class="section-label" data-key="step_1_label">1. Select Family Members for Pass / பயணிகளைத் தேர்ந்தெடுக்கவும்</label>
+                            <div class="family-select-checklist" id="familyPassChecklist">
+                                <!-- Populated dynamically with checkboxes -->
+                            </div>
+                        </div>
+
+                        <!-- Step 2: From and To addresses -->
+                        <div class="form-section row-fields">
+                            <div class="form-group autocomplete-container">
+                                <label for="fromStopInput" data-key="label_from">From Stop / புறப்படும் இடம்</label>
+                                <input type="text" id="fromStopInput" class="stop-autocomplete-input" placeholder="Type TN Bus Stop..." autocomplete="off" required>
+                                <div id="fromAutocompleteList" class="autocomplete-suggestions hidden"></div>
+                            </div>
+                            <div class="form-group autocomplete-container">
+                                <label for="toStopInput" data-key="label_to">To Stop / சென்றடையும் இடம்</label>
+                                <input type="text" id="toStopInput" class="stop-autocomplete-input" placeholder="Type TN Bus Stop..." autocomplete="off" required>
+                                <div id="toAutocompleteList" class="autocomplete-suggestions hidden"></div>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Travel Date & Optional Return Journey -->
+                        <div class="form-section">
+                            <div class="row-fields">
+                                <div class="form-group">
+                                    <label for="travelDateInput" data-key="label_travel_date">Travel Date / பயணத் தேதி</label>
+                                    <input type="date" id="travelDateInput" required>
+                                </div>
+                                <div class="form-group hidden" id="returnDateGroup">
+                                    <label for="returnDateInput" data-key="label_return_date">Return Date / திரும்பும் தேதி</label>
+                                    <input type="date" id="returnDateInput">
+                                </div>
+                            </div>
+                            <label class="toggle-option-card" for="includeReturnCheck">
+                                <input type="checkbox" id="includeReturnCheck">
+                                <div>
+                                    <strong data-key="label_include_return">🔄 Include Return Journey (Book Going & Return Tickets)</strong>
+                                    <small data-key="sub_include_return">Optional: Leave unchecked for one-way pass only. Check to book both Going & Return passes.</small>
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Step 4: Optional Direct TNSTC Bus Booking -->
+                        <div class="form-section">
+                            <label class="toggle-option-card tnstc-book-card" for="bookBusCheck">
+                                <input type="checkbox" id="bookBusCheck">
+                                <div>
+                                    <strong data-key="label_book_bus">🚌 Convert Pass Directly into TNSTC Bus Ticket?</strong>
+                                    <small data-key="sub_book_bus">Book seat directly in TNSTC App with zero-fare employee quota & instant PNR.</small>
+                                </div>
+                            </label>
+
+                            <div id="busBookingOptions" class="bus-options-panel hidden">
+                                <div class="row-fields">
+                                    <div class="form-group">
+                                        <label for="busServiceType" data-key="label_bus_type">Bus Service Type</label>
+                                        <select id="busServiceType" class="form-select-control">
+                                            <option value="Ultra Deluxe (UD)">Ultra Deluxe (UD)</option>
+                                            <option value="Express / Superfast">Express / Superfast</option>
+                                            <option value="AC Seater / Sleeper">AC Seater / Sleeper</option>
+                                            <option value="Volvo Multi-Axle AC">Volvo Multi-Axle AC</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="busDepartureSlot" data-key="label_bus_time">Departure Time</label>
+                                        <select id="busDepartureSlot" class="form-select-control">
+                                            <option value="06:00 AM">06:00 AM (Morning)</option>
+                                            <option value="09:30 AM">09:30 AM (Forenoon)</option>
+                                            <option value="02:00 PM">02:00 PM (Afternoon)</option>
+                                            <option value="08:30 PM">08:30 PM (Night)</option>
+                                            <option value="10:45 PM">10:45 PM (Late Night)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group" style="margin-top: 0.75rem;">
+                                    <label for="busSeatPref" data-key="label_seat_pref">Seat Preference</label>
+                                    <select id="busSeatPref" class="form-select-control">
+                                        <option value="Window">Window Seat (W)</option>
+                                        <option value="Aisle">Aisle Seat (A)</option>
+                                        <option value="Any">Any Available Seat</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Cost / Distance Preview panel -->
+                        <div id="costPreviewPanel" class="cost-preview-panel text-center hidden">
+                            <div class="preview-metric">
+                                <span class="label" data-key="label_distance">One-way Distance</span>
+                                <span class="value" id="previewDistance">0 KM</span>
+                            </div>
+                            <div class="preview-multiply">⚡</div>
+                            <div class="preview-metric">
+                                <span class="label" data-key="label_passengers">Passengers</span>
+                                <span class="value" id="previewPassengers">0</span>
+                            </div>
+                            <div class="preview-equals">=</div>
+                            <div class="preview-metric highlight">
+                                <span class="label" data-key="label_kms_to_deduct">Kilometers to Deduct</span>
+                                <span class="value color-red" id="previewTotalKms">0 KM</span>
+                            </div>
+                        </div>
+
+                        <div id="ruleWarning" class="warning-banner hidden">
+                            <span class="warning-icon">⚠</span>
+                            <span id="warningMessage">Passes can only be generated for a minimum of 10km travel distance.</span>
+                        </div>
+
+                        <button type="submit" id="generatePassBtn" class="btn btn-primary w-100" disabled data-key="btn_request_pass">
+                            🔒 Request Secure OTP & Generate Pass
+                        </button>
+                    </form>
+                </section>
+
+                <!-- Pass History List -->
+                <section class="portal-card history-card">
+                    <div class="card-header bg-dark">
+                        <span class="card-icon">🕒</span>
+                        <h4 data-key="card_pass_history">Pass Issuance History / அட்டை வழங்கல் வரலாறு</h4>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th data-key="th_pass_no">Pass No.</th>
+                                    <th data-key="th_travelers">Travelers</th>
+                                    <th data-key="th_route">Route</th>
+                                    <th data-key="th_kms">KMs Used</th>
+                                    <th data-key="th_status">Status</th>
+                                    <th data-key="th_action">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- CONDUCTOR PORTAL VIEW -->
+        <div id="conductorPortal" class="portal-card conductor-card hidden animate-fade-in">
+            <div class="card-header bg-green-accent">
+                <span class="card-icon">🎟</span>
+                <h4 data-key="card_conductor_portal">Conductor Verification Terminal / நடத்துனர் சரிபார்ப்பு போர்டல்</h4>
+            </div>
+            
+            <div class="conductor-content">
+                <div class="verification-search">
+                    <h3 data-key="verify_search_heading">QR Scan &amp; Pass Verification</h3>
+                    <p class="meta-label" data-key="verify_search_sub">Scan pass QR code or enter Pass ID to record Boarding / Alighting &amp; validate travel</p>
+                    
+                    <!-- Boarding / Alighting Stop Selector -->
+                    <div class="conductor-scan-controls">
+                        <div class="form-group">
+                            <label for="scanModeSelect" data-key="label_scan_mode">Scan Action</label>
+                            <select id="scanModeSelect" class="form-select-control">
+                                <option value="verify">Validate Pass (Instant Ticket)</option>
+                                <option value="boarding">Boarding Scan (Record Entry Stop)</option>
+                                <option value="alighting">Alighting Scan (Record Exit &amp; KM)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="conductorStopSelect" data-key="label_current_stop">Current Bus Stop</label>
+                            <select id="conductorStopSelect" class="form-select-control"></select>
+                        </div>
+                    </div>
+
+                    <div class="search-input-group">
+                        <input type="text" id="conductorPassSearchInput" placeholder="Enter Pass Number (e.g. TN-8B4E12)">
+                        <button id="verifyPassBtn" class="btn btn-primary" data-key="btn_verify">Verify / சரிபார்</button>
+                    </div>
+
+                    <!-- QR Scanner Controls -->
+                    <div class="qr-scanner-toolbar">
+                        <button type="button" id="startQrScanBtn" class="btn btn-secondary">📷 Scan QR with Camera</button>
+                        <div class="quick-qr-group">
+                            <select id="quickQrPassSelect" class="form-select-control">
+                                <option value="">-- Select Active Pass to Simulate QR Scan --</option>
+                            </select>
+                            <button type="button" id="simulateQrScanBtn" class="btn btn-secondary">⚡ Simulate QR Scan</button>
+                        </div>
+                    </div>
+                    <div id="qrCameraContainer" class="qr-camera-box hidden">
+                        <video id="qrVideoPreview" playsinline muted></video>
+                        <p id="qrScanStatus" class="meta-label">Point camera at passenger's Pass QR Code...</p>
+                        <button type="button" id="stopQrScanBtn" class="btn btn-secondary">Stop Camera</button>
+                    </div>
+                </div>
+
+                <!-- Validation Result View -->
+                <div id="validationResultBox" class="validation-result-box hidden animate-zoom-in">
+                    <!-- Dynamic Ticket Rendered inside here -->
+                </div>
+
+                <!-- Conductor Journey Tracking Log -->
+                <div class="conductor-journey-section">
+                    <h4 style="margin-bottom: 0.75rem;" data-key="conductor_journey_heading">🚌 Recent Boarding &amp; Alighting Scans</h4>
+                    <div class="table-responsive">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>Pass No.</th>
+                                    <th>Action</th>
+                                    <th>Stop</th>
+                                    <th>KM Logged</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="conductorJourneyTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ADMIN PORTAL VIEW -->
+        <div id="adminPortal" class="hidden animate-fade-in">
+            <!-- Admin KPI Cards -->
+            <div class="admin-kpi-grid">
+                <div class="portal-card kpi-card">
+                    <span class="kpi-label" data-key="kpi_employees">Registered Employees</span>
+                    <strong class="kpi-value" id="kpiTotalEmployees">1</strong>
+                </div>
+                <div class="portal-card kpi-card">
+                    <span class="kpi-label" data-key="kpi_active_passes">Active / Verified Passes</span>
+                    <strong class="kpi-value color-green" id="kpiActivePasses">0</strong>
+                </div>
+                <div class="portal-card kpi-card">
+                    <span class="kpi-label" data-key="kpi_pending_renewals">Pending Renewals</span>
+                    <strong class="kpi-value color-gold" id="kpiPendingRenewals">0</strong>
+                </div>
+                <div class="portal-card kpi-card">
+                    <span class="kpi-label" data-key="kpi_total_kms">Total KMs Consumed</span>
+                    <strong class="kpi-value color-red" id="kpiTotalKmsUsed">0 KM</strong>
+                </div>
+            </div>
+
+            <!-- Admin Tabs -->
+            <div class="portal-card admin-main-card">
+                <div class="card-header bg-green">
+                    <span class="card-icon">🛡️</span>
+                    <h4 data-key="card_admin_portal">TNSTC Admin Control Center / நிர்வாக கட்டுப்பாட்டு மையம்</h4>
+                </div>
+                <div class="admin-tabs-bar">
+                    <button type="button" class="admin-tab-btn active" data-tab="approvals" data-key="tab_approvals">Approvals &amp; Passes</button>
+                    <button type="button" class="admin-tab-btn" data-tab="routes" data-key="tab_routes">Routes &amp; Stops</button>
+                    <button type="button" class="admin-tab-btn" data-tab="employees" data-key="tab_employees">Employees &amp; Family</button>
+                    <button type="button" class="admin-tab-btn" data-tab="analytics" data-key="tab_analytics">Analytics &amp; Audit</button>
+                </div>
+
+                <!-- Tab 1: Approvals & Passes -->
+                <div id="adminTabApprovals" class="admin-tab-pane">
+                    <h4 class="admin-section-title">Pending Annual Quota Renewals</h4>
+                    <div class="table-responsive" style="margin-bottom: 1.5rem;">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>Request ID</th>
+                                    <th>Employee</th>
+                                    <th>Current Balance</th>
+                                    <th>Requested On</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminRenewalsBody"></tbody>
+                        </table>
+                    </div>
+
+                    <h4 class="admin-section-title">All Issued Passes Registry</h4>
+                    <div class="table-responsive">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>Pass No.</th>
+                                    <th>Route</th>
+                                    <th>Date</th>
+                                    <th>Travelers</th>
+                                    <th>KMs</th>
+                                    <th>Status</th>
+                                    <th>Admin Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminPassesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Routes & Stops -->
+                <div id="adminTabRoutes" class="admin-tab-pane hidden">
+                    <form id="addStopForm" class="admin-inline-form">
+                        <input type="text" id="newStopNameEn" placeholder="Bus Stand Name (English)" required>
+                        <input type="text" id="newStopNameTa" placeholder="பேருந்து நிலையம் (தமிழ்)" required>
+                        <input type="number" step="0.0001" id="newStopLat" placeholder="Latitude (e.g. 11.1271)" required>
+                        <input type="number" step="0.0001" id="newStopLng" placeholder="Longitude (e.g. 78.6569)" required>
+                        <button type="submit" class="btn btn-primary">+ Add Bus Stop</button>
+                    </form>
+                    <div class="table-responsive">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Terminal Name (EN)</th>
+                                    <th>Terminal Name (TA)</th>
+                                    <th>Coordinates</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminRoutesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Employees & Family -->
+                <div id="adminTabEmployees" class="admin-tab-pane hidden">
+                    <form id="addFamilyForm" class="admin-inline-form">
+                        <input type="text" id="newFamName" placeholder="Family Member Name" required>
+                        <select id="newFamRelation" class="form-select-control">
+                            <option value="Spouse">Spouse</option>
+                            <option value="Son">Son</option>
+                            <option value="Daughter">Daughter</option>
+                            <option value="Mother">Mother</option>
+                            <option value="Father">Father</option>
+                        </select>
+                        <input type="number" id="newFamAge" placeholder="Age" min="1" max="110" required>
+                        <button type="submit" class="btn btn-primary">+ Add Family Member</button>
+                    </form>
+                    <div class="table-responsive">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>Emp ID</th>
+                                    <th>Name &amp; Role</th>
+                                    <th>Branch</th>
+                                    <th>Available / Max KM</th>
+                                    <th>Authorized Family</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminEmployeesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Analytics & Audit -->
+                <div id="adminTabAnalytics" class="admin-tab-pane hidden">
+                    <div class="analytics-grid">
+                        <div class="analytics-box">
+                            <h4>Top Routes by KM Consumed</h4>
+                            <div id="routeAnalyticsBars" class="analytics-bars"></div>
+                        </div>
+                        <div class="analytics-box">
+                            <h4>System Anomaly &amp; Security Alerts</h4>
+                            <div id="anomalyAlertsList" class="anomaly-list"></div>
+                        </div>
+                    </div>
+                    <div class="audit-actions-bar">
+                        <button type="button" id="printAuditBtn" class="btn btn-primary">🖨️ Print Annual Audit Report</button>
+                        <button type="button" id="exportBackupBtn" class="btn btn-secondary">💾 Export Database Backup (JSON)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- SECURE OTP VALIDATION MODAL DIALOG -->
+    <div id="otpModal" class="modal-overlay hidden">
+        <div class="modal-card animate-zoom-in">
+            <div class="modal-header">
+                <span class="modal-lock-icon">🔐</span>
+                <h3 data-key="modal_otp_title">TNSTC Two-Factor Verification</h3>
+                <p><span data-key="modal_otp_desc">Enter the 6-digit OTP sent to</span> <strong id="maskedMobileDisplay">+91 9840X XX412</strong></p>
+            </div>
+            <div class="otp-timer-row">
+                <span class="otp-timer-badge">⏱ <span data-key="otp_expires_in">Expires in</span> <strong id="otpCountdownText">02:00</strong></span>
+                <button type="button" id="resendOtpBtn" class="resend-otp-btn" disabled data-key="btn_resend_otp">Resend OTP (30s)</button>
+            </div>
+            <div class="form-group text-center">
+                <label class="otp-label" data-key="label_enter_otp">Enter 6-digit OTP</label>
+                <div class="otp-boxes-row" id="otpBoxesRow">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="0" autocomplete="one-time-code">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="1">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="2">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="3">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="4">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="5">
+                </div>
+                <div id="otpErrorMsg" class="error-msg text-center hidden" data-key="invalid_otp">Invalid or expired OTP code. Please check your SMS notification.</div>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" id="cancelOtpBtn" class="btn btn-secondary" style="background:#64748b;" data-key="btn_cancel">Cancel / ரத்து செய்</button>
+                <button type="button" id="confirmOtpBtn" class="btn btn-primary" data-key="btn_verify_confirm">Verify & Confirm / சரிபார்</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- REALISTIC MOBILE SMS PUSH NOTIFICATION BANNER -->
+    <div id="smsPushBanner" class="sms-push-banner hidden">
+        <div class="sms-push-header">
+            <span>💬 <strong>MESSAGES • VM-TNSTCE</strong></span>
+            <span class="sms-push-time">now</span>
+        </div>
+        <div class="sms-push-body">
+            Your TNSTC Employee Pass / Bus Ticket OTP is <strong id="smsPushOtpCode" class="sms-push-code">123456</strong>. Valid for 2 mins. Do not share with anyone.
+        </div>
+    </div>
+
+    <!-- TICKET DETAIL MODAL (FOR VIEW & DOWNLOAD) -->
+    <div id="ticketModal" class="modal-overlay hidden">
+        <div class="modal-card animate-zoom-in" style="max-width: 550px; padding: 1.5rem; background: transparent; box-shadow: none; border: none;">
+            <div id="ticketModalContent">
+                <!-- Dynamically populated ticket goes here -->
+            </div>
+            <div class="modal-buttons" style="margin-top: 1rem; display: flex; justify-content: center; gap: 1rem;">
+                <button id="closeTicketModalBtn" class="btn btn-secondary" style="background-color: var(--dark-charcoal); color: #ffffff;" data-key="btn_close">Close / மூடு</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICATION SYSTEM -->
+    <div id="toastNotification" class="toast-notification hidden">
+        <span class="toast-icon">✓</span>
+        <span id="toastMessage">Success Message Here</span>
+    </div>
+
+    <footer class="app-footer">
+        <p>&copy; 2026 Tamil Nadu State Transport Corporation (TNSTC). All rights reserved.</p>
+        <p class="tamil-footer">தமிழ்நாடு அரசுப் போக்குவரத்துக் கழகம் - அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.</p>
+        <p id="dbStatusBadge" style="margin-top: 0.6rem; font-size: 0.75rem; color: #cbd5e1;">🟡 Connecting to TNSTC_Pass_DB...</p>
+    </footer>
+
+    <script src="db.js"></script>
+    <script src="qr.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
