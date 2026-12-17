@@ -323,6 +323,13 @@
                                         <option value="Any">Any Available Seat</option>
                                     </select>
                                 </div>
+                                <div class="seat-picker-wrapper" style="margin-top: 0.85rem;">
+                                    <div class="seat-picker-header">
+                                        <strong data-key="label_seat_map">💺 Interactive TNSTC Bus Seat Map</strong>
+                                        <small id="selectedSeatsLabel">Auto-assign or click seats</small>
+                                    </div>
+                                    <div id="busSeatMapGrid" class="bus-seat-grid"></div>
+                                </div>
                             </div>
                         </div>
 
@@ -664,6 +671,36 @@
     <div id="toastNotification" class="toast-notification hidden">
         <span class="toast-icon">✓</span>
         <span id="toastMessage">Success Message Here</span>
+    </div>
+
+    <!-- FLOATING TNSTC AI ASSISTANT CHATBOT -->
+    <button type="button" id="tnstcChatbotBtn" class="chatbot-fab" title="TNSTC Smart Assistant">
+        <span>🤖</span>
+        <span class="chatbot-fab-label" data-key="chatbot_fab">TNSTC AI Help</span>
+    </button>
+
+    <div id="tnstcChatbotPanel" class="chatbot-panel hidden">
+        <div class="chatbot-header">
+            <div>
+                <strong>🤖 TNSTC Smart Assistant</strong>
+                <small style="display:block;font-size:0.7rem;opacity:0.85;">English / தமிழ் Pass &amp; Booking Helper</small>
+            </div>
+            <button type="button" id="closeChatbotBtn" class="chatbot-close-btn">✕</button>
+        </div>
+        <div id="chatbotMessages" class="chatbot-messages">
+            <div class="chat-msg chat-bot">
+                Vanakkam! Ask me about your <strong>8,500 KM quota</strong>, <strong>active passes</strong>, or type <em>"Book Chennai to Madurai"</em> to auto-fill a route!
+            </div>
+        </div>
+        <div class="chatbot-quick-chips">
+            <button type="button" class="chat-chip" data-query="Check my remaining KM">⚡ Remaining KM</button>
+            <button type="button" class="chat-chip" data-query="Show active passes">🎫 Active Passes</button>
+            <button type="button" class="chat-chip" data-query="Book Chennai to Madurai">🚌 Chennai → Madurai</button>
+        </div>
+        <form id="chatbotForm" class="chatbot-input-row">
+            <input type="text" id="chatbotInput" placeholder="Ask in English or Tamil..." autocomplete="off">
+            <button type="submit" class="btn btn-primary" style="padding:0.45rem 0.9rem;">Send</button>
+        </form>
     </div>
 
     <footer class="app-footer">

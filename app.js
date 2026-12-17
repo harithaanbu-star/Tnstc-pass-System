@@ -95,6 +95,24 @@ const TRANSLATIONS = {
         title_dept: "Employee Pass Management Portal",
         select_employee: "Employee Portal",
         select_conductor: "Conductor Verification Portal",
+        select_admin: "Admin Control Center",
+        btn_logout: "Logout",
+        login_captcha_label: "Security Captcha",
+        notif_title: "Notifications & Alerts",
+        notif_mark_read: "Mark all read",
+        btn_request_renewal: "🔄 Request Annual Renewal",
+        label_scan_mode: "Scan Action",
+        label_current_stop: "Current Bus Stop",
+        conductor_journey_heading: "🚌 Recent Boarding & Alighting Scans",
+        kpi_employees: "Registered Employees",
+        kpi_active_passes: "Active / Verified Passes",
+        kpi_pending_renewals: "Pending Renewals",
+        kpi_total_kms: "Total KMs Consumed",
+        card_admin_portal: "TNSTC Admin Control Center",
+        tab_approvals: "Approvals & Passes",
+        tab_routes: "Routes & Stops",
+        tab_employees: "Employees & Family",
+        tab_analytics: "Analytics & Audit",
         login_heading: "Sign In",
         login_subheading: "Access restricted to active transport employees & conductors",
         login_id_label: "Employee ID (Emp ID)",
@@ -161,6 +179,24 @@ const TRANSLATIONS = {
         title_dept: "பணியாளர் பயண அட்டை மேலாண்மை போர்டல்",
         select_employee: "பணியாளர் தளம்",
         select_conductor: "நடத்துனர் சரிபார்ப்பு தளம்",
+        select_admin: "நிர்வாக கட்டுப்பாட்டு மையம்",
+        btn_logout: "வெளியேறு",
+        login_captcha_label: "பாதுகாப்பு குறியீடு (Captcha)",
+        notif_title: "அறிவிப்புகள் மற்றும் எச்சரிக்கைகள்",
+        notif_mark_read: "அனைத்தையும் படித்ததாகக் குறி",
+        btn_request_renewal: "🔄 வருடாந்திர புதுப்பிப்பு கோரு",
+        label_scan_mode: "ஸ்கேன் வகை",
+        label_current_stop: "தற்போதைய பேருந்து நிறுத்தம்",
+        conductor_journey_heading: "🚌 சமீபத்திய ஏறும் & இறங்கும் பதிவுகள்",
+        kpi_employees: "பதிவு செய்யப்பட்ட பணியாளர்கள்",
+        kpi_active_passes: "செயலில் உள்ள அட்டைகள்",
+        kpi_pending_renewals: "நிலுவை புதுப்பிப்புகள்",
+        kpi_total_kms: "மொத்த பயன்படுத்திய கி.மீ",
+        card_admin_portal: "TNSTC நிர்வாக கட்டுப்பாட்டு மையம்",
+        tab_approvals: "ஒப்புதல்கள் & அட்டைகள்",
+        tab_routes: "வழித்தடங்கள் & நிறுத்தங்கள்",
+        tab_employees: "பணியாளர்கள் & குடும்பம்",
+        tab_analytics: "பகுப்பாய்வு & தணிக்கை",
         login_heading: "உள்நுழைக",
         login_subheading: "போக்குவரத்து பணியாளர்கள் மற்றும் நடத்துனர்களுக்கு மட்டுமே அனுமதி",
         login_id_label: "பணியாளர் எண் (Emp ID)",
@@ -250,12 +286,25 @@ const DEFAULT_CONDUCTOR = {
     branchCode: "MJ-04"
 };
 
+const DEFAULT_ADMIN = {
+    id: "ADMIN001",
+    name: "Raghavan T.",
+    role: "admin",
+    branch: "TNSTC Head Office",
+    branchCode: "HQ-00"
+};
+
 // APP STATE MANAGEMENT
 let state = {
     currentLanguage: "en",
     currentUser: null,
     employeeData: null,
     passHistory: [],
+    journeys: [],
+    notifications: [],
+    renewals: [],
+    captchaCode: "",
+    qrStream: null,
     tempPassPending: null,
     generatedOtp: null,
     otpExpiresAt: null,
@@ -347,6 +396,43 @@ async function initDatabaseAndLoadState() {
         state.currentLanguage = storedLang;
     }
 
+    // Load custom routes added by Admin
+    const dbRoutes = await tnstcDB.getAll("routes");
+    if (dbRoutes && dbRoutes.length > 0) {
+        dbRoutes.forEach(r => {
+            if (!TN_BUS_STOPS.some(s => s.name === r.name)) {
+                TN_BUS_STOPS.push(r);
+            }
+        });
+    }
+
+    // Load journeys, notifications, renewals
+    const dbJourneys = await tnstcDB.getAll("journeys");
+    const storedJourneys = localStorage.getItem("tnstc_journeys");
+    state.journeys = dbJourneys.length > 0 ? dbJourneys.sort((a, b) => b.timestamp - a.timestamp) : (storedJourneys ? JSON.parse(storedJourneys) : []);
+
+    const dbNotifs = await tnstcDB.getAll("notifications");
+    const storedNotifs = localStorage.getItem("tnstc_notifications");
+    state.notifications = dbNotifs.length > 0 ? dbNotifs.sort((a, b) => b.timestamp - a.timestamp) : (storedNotifs ? JSON.parse(storedNotifs) : []);
+
+    const dbRenewals = await tnstcDB.getAll("renewals");
+    const storedRenewals = localStorage.getItem("tnstc_renewals");
+    state.renewals = dbRenewals.length > 0 ? dbRenewals.sort((a, b) => b.timestamp - a.timestamp) : (storedRenewals ? JSON.parse(storedRenewals) : []);
+
+    // Auto-alert if KM balance is low (< 20%)
+    if (state.employeeData.availableKms < state.employeeData.maxKms * 0.2) {
+        const hasLowAlert = state.notifications.some(n => n.type === "low_km" && !n.read);
+        if (!hasLowAlert) {
+            state.notifications.unshift({
+                id: "NOTIF-" + Date.now(),
+                type: "low_km",
+                message: `Low KM Balance Alert: Only ${state.employeeData.availableKms} KM remaining. Consider requesting an annual renewal.`,
+                timestamp: Date.now(),
+                read: false
+            });
+        }
+    }
+
     await saveStateToDatabase();
 }
 
@@ -354,6 +440,9 @@ async function saveStateToDatabase() {
     localStorage.setItem("tnstc_employee_data", JSON.stringify(state.employeeData));
     localStorage.setItem("tnstc_pass_history", JSON.stringify(state.passHistory));
     localStorage.setItem("tnstc_lang", state.currentLanguage);
+    localStorage.setItem("tnstc_journeys", JSON.stringify(state.journeys));
+    localStorage.setItem("tnstc_notifications", JSON.stringify(state.notifications));
+    localStorage.setItem("tnstc_renewals", JSON.stringify(state.renewals));
 
     await tnstcDB.put("employees", state.employeeData);
     for (const pass of state.passHistory) {
@@ -362,6 +451,9 @@ async function saveStateToDatabase() {
             await tnstcDB.put("bus_bookings", pass.busBooking);
         }
     }
+    for (const j of state.journeys) await tnstcDB.put("journeys", j);
+    for (const n of state.notifications) await tnstcDB.put("notifications", n);
+    for (const r of state.renewals) await tnstcDB.put("renewals", r);
 }
 
 // BILINGUAL TRANSLATION HANDLER
@@ -397,7 +489,8 @@ function applyLanguage(lang) {
 
     if (state.currentUser) {
         if (state.currentUser.role === "employee") renderEmployeeDashboard();
-        else renderConductorDashboard();
+        else if (state.currentUser.role === "conductor") renderConductorDashboard();
+        else if (state.currentUser.role === "admin") renderAdminDashboard();
     }
 }
 
@@ -588,6 +681,54 @@ function renderHistoryTable() {
 function renderConductorDashboard() {
     document.getElementById("validationResultBox").classList.add("hidden");
     document.getElementById("conductorPassSearchInput").value = "";
+
+    const stopSelect = document.getElementById("conductorStopSelect");
+    if (stopSelect) {
+        const prev = stopSelect.value;
+        stopSelect.innerHTML = "";
+        TN_BUS_STOPS.forEach(stop => {
+            const opt = document.createElement("option");
+            opt.value = stop.name;
+            opt.textContent = state.currentLanguage === "ta" ? stop.nameTa : stop.name;
+            stopSelect.appendChild(opt);
+        });
+        if (prev) stopSelect.value = prev;
+    }
+
+    const qrSelect = document.getElementById("quickQrPassSelect");
+    if (qrSelect) {
+        qrSelect.innerHTML = `<option value="">-- Select Active Pass to Simulate QR Scan --</option>`;
+        state.passHistory.filter(p => p.status !== "cancelled" && p.status !== "revoked").forEach(p => {
+            const opt = document.createElement("option");
+            opt.value = p.passNo;
+            opt.textContent = `${p.passNo} (${p.from.split(" ")[0]} → ${p.to.split(" ")[0]})`;
+            qrSelect.appendChild(opt);
+        });
+    }
+
+    renderConductorJourneyTable();
+}
+
+function renderConductorJourneyTable() {
+    const tbody = document.getElementById("conductorJourneyTableBody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    if (state.journeys.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No boarding/alighting scans recorded yet.</td></tr>`;
+        return;
+    }
+    state.journeys.slice(0, 10).forEach(j => {
+        const tr = document.createElement("tr");
+        const timeStr = new Date(j.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        tr.innerHTML = `
+            <td><strong>${j.passNo}</strong></td>
+            <td><span class="status-badge ${j.action === "BOARDING" ? "status-active" : "status-verified"}">${j.action}</span></td>
+            <td>${j.stop}</td>
+            <td>${j.kmLogged ? j.kmLogged + " KM" : "-"}</td>
+            <td>${timeStr}</td>
+        `;
+        tbody.appendChild(tr);
+    });
 }
 
 // AUTOCOMPLETE BUS STOPS IMPLEMENTATION (SHOWS ALL MATCHING STOPS UP TO 12)
@@ -835,11 +976,15 @@ function triggerPassGenerationFlow(e) {
 function createBusBookingObject(busConfig, passengerCount, passNo, travelDate) {
     const pnr = "TNSTC-" + Math.random().toString(36).substring(2, 8).toUpperCase();
     const busNum = `TN-01-N-${Math.floor(1000 + Math.random() * 8999)}`;
-    const startSeat = Math.floor(4 + Math.random() * 25);
-    const suffix = busConfig.seatPref === "Window" ? "W" : (busConfig.seatPref === "Aisle" ? "A" : "");
-    const seats = [];
-    for (let i = 0; i < passengerCount; i++) {
-        seats.push(`${startSeat + i}${suffix}`);
+    let seats = [];
+    if (window.selectedManualSeats && window.selectedManualSeats.length === passengerCount) {
+        seats = [...window.selectedManualSeats];
+    } else {
+        const startSeat = Math.floor(4 + Math.random() * 25);
+        const suffix = busConfig.seatPref === "Window" ? "W" : (busConfig.seatPref === "Aisle" ? "A" : "");
+        for (let i = 0; i < passengerCount; i++) {
+            seats.push(`${startSeat + i}${suffix}`);
+        }
     }
     return {
         pnr,
@@ -1107,6 +1252,16 @@ function makeTicketHtml(pass) {
                     <span class="ticket-meta-val" style="font-size:1.1rem;color:#d97706">${pass.remainingKmsAtGen} KM</span>
                 </div>
 
+                <div class="ticket-qr-block">
+                    ${typeof TNSTC_QR !== "undefined" ? TNSTC_QR.toSvg(`PASS:${pass.passNo}|EMP:${state.employeeData.id}|DT:${pass.date}|KM:${pass.totalKms}`, 108) : ""}
+                    <div class="ticket-qr-meta">
+                        <strong>📱 ${lang === "ta" ? "டிஜிட்டல் QR சரிபார்ப்பு" : "DIGITAL QR VERIFICATION"}</strong>
+                        <span>Pass ID: <b>${pass.passNo}</b></span><br>
+                        <span>Emp ID: <b>${state.employeeData.id}</b></span><br>
+                        <small style="color:var(--text-muted)">${lang === "ta" ? "நடத்துனர் ஸ்கேன் செய்யவும்" : "Scan at Conductor Terminal"}</small>
+                    </div>
+                </div>
+
                 <button class="download-ticket-btn" onclick="printTicket('${pass.passNo}')">
                     📥 ${lang === "ta" ? "பயண அட்டை பதிவிறக்கு (PDF)" : "Download Pass / Ticket (PDF)"}
                 </button>
@@ -1124,11 +1279,16 @@ window.viewPassDetails = function(passNo) {
     document.getElementById("ticketModal").classList.remove("hidden");
 };
 
-// CONDUCTOR TICKET SEARCH ENGINE
-async function verifyPassForConductor() {
+// CONDUCTOR TICKET SEARCH ENGINE & QR / BOARDING / ALIGHTING TRACKER
+async function verifyPassForConductor(overridePassNo = null) {
     const lang = state.currentLanguage;
-    const searchVal = document.getElementById("conductorPassSearchInput").value.trim().toUpperCase();
+    const inputEl = document.getElementById("conductorPassSearchInput");
+    const searchVal = (overridePassNo || inputEl.value).trim().toUpperCase();
+    if (overridePassNo) inputEl.value = searchVal;
+
     const resultBox = document.getElementById("validationResultBox");
+    const scanMode = document.getElementById("scanModeSelect") ? document.getElementById("scanModeSelect").value : "verify";
+    const currentStopName = document.getElementById("conductorStopSelect") ? document.getElementById("conductorStopSelect").value : "";
 
     if (!searchVal) {
         showToast(lang === "ta" ? "பாஸ் எண்ணை உள்ளிடவும்!" : "Please enter a pass number!", false);
@@ -1150,7 +1310,47 @@ async function verifyPassForConductor() {
         return;
     }
 
-    if (pass.status === "active") {
+    if (pass.status === "cancelled" || pass.status === "revoked") {
+        showToast(lang === "ta" ? "இந்த பயண அட்டை ரத்து செய்யப்பட்டது!" : "This pass is cancelled or revoked!", false);
+        resultBox.innerHTML = makeTicketHtml(pass);
+        return;
+    }
+
+    if (scanMode === "boarding") {
+        state.journeys.unshift({
+            id: "JRN-" + Date.now(),
+            passNo: pass.passNo,
+            action: "BOARDING",
+            stop: currentStopName,
+            kmLogged: 0,
+            timestamp: Date.now()
+        });
+        await saveStateToDatabase();
+        renderConductorJourneyTable();
+        showToast(`Boarding recorded at ${currentStopName}`, true);
+    } else if (scanMode === "alighting") {
+        const lastBoarding = state.journeys.find(j => j.passNo === pass.passNo && j.action === "BOARDING");
+        let kmLogged = pass.distance;
+        if (lastBoarding) {
+            const s1 = TN_BUS_STOPS.find(s => s.name === lastBoarding.stop);
+            const s2 = TN_BUS_STOPS.find(s => s.name === currentStopName);
+            if (s1 && s2) {
+                kmLogged = Math.max(5, calculateDistance(s1.lat, s1.lng, s2.lat, s2.lng));
+            }
+        }
+        state.journeys.unshift({
+            id: "JRN-" + Date.now(),
+            passNo: pass.passNo,
+            action: "ALIGHTING",
+            stop: currentStopName,
+            kmLogged: kmLogged,
+            timestamp: Date.now()
+        });
+        if (pass.status === "active") pass.status = "verified";
+        await saveStateToDatabase();
+        renderConductorJourneyTable();
+        showToast(`Alighting recorded at ${currentStopName} (${kmLogged} KM)`, true);
+    } else if (pass.status === "active") {
         pass.status = "verified";
         await saveStateToDatabase();
         renderEmployeeDashboard();
@@ -1160,35 +1360,108 @@ async function verifyPassForConductor() {
     resultBox.innerHTML = makeTicketHtml(pass);
 }
 
+// CAPTCHA GENERATOR
+function generateCaptcha() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let i = 0; i < 5; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    state.captchaCode = code;
+    const el = document.getElementById("captchaDisplay");
+    if (el) el.textContent = code;
+}
+
+// NOTIFICATIONS & ALERTS
+function addNotification(message, type = "info") {
+    state.notifications.unshift({
+        id: "NOTIF-" + Date.now() + Math.floor(Math.random() * 100),
+        type,
+        message,
+        timestamp: Date.now(),
+        read: false
+    });
+    renderNotifications();
+    saveStateToDatabase();
+}
+
+function renderNotifications() {
+    const badge = document.getElementById("notifBadge");
+    const list = document.getElementById("notifList");
+    if (!badge || !list) return;
+
+    const unreadCount = state.notifications.filter(n => !n.read).length;
+    badge.textContent = unreadCount;
+    badge.classList.toggle("hidden", unreadCount === 0);
+
+    if (state.notifications.length === 0) {
+        list.innerHTML = `<div class="notif-item" style="color:var(--text-muted)">No notifications yet.</div>`;
+        return;
+    }
+
+    list.innerHTML = state.notifications.slice(0, 15).map(n => `
+        <div class="notif-item ${n.read ? "" : "unread"}">
+            ${n.message}
+            <small>${new Date(n.timestamp).toLocaleString()}</small>
+        </div>
+    `).join("");
+}
+
 // PORTAL PAGE TABS SWITCH
 function handlePortalSwitch() {
     const role = document.getElementById("portalRoleSelector").value;
     const loginSection = document.getElementById("loginSection");
     const empSection = document.getElementById("employeePortal");
     const condSection = document.getElementById("conductorPortal");
+    const adminSection = document.getElementById("adminPortal");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const notifWrapper = document.getElementById("notifBellWrapper");
 
     empSection.classList.add("hidden");
     condSection.classList.add("hidden");
+    if (adminSection) adminSection.classList.add("hidden");
 
     if (state.currentUser && state.currentUser.role === role) {
         loginSection.classList.add("hidden");
+        if (logoutBtn) logoutBtn.classList.remove("hidden");
+        if (notifWrapper) notifWrapper.classList.remove("hidden");
+        renderNotifications();
+
         if (role === "employee") {
             empSection.classList.remove("hidden");
             renderEmployeeDashboard();
-        } else {
+            updateRenewalBadge();
+        } else if (role === "conductor") {
             condSection.classList.remove("hidden");
             renderConductorDashboard();
+        } else if (role === "admin" && adminSection) {
+            adminSection.classList.remove("hidden");
+            renderAdminDashboard();
         }
     } else {
         loginSection.classList.remove("hidden");
+        if (logoutBtn) logoutBtn.classList.add("hidden");
+        if (notifWrapper) notifWrapper.classList.add("hidden");
         document.getElementById("loginForm").reset();
         document.getElementById("loginFeedback").classList.add("hidden");
+        generateCaptcha();
 
         const idLabel = document.querySelector('label[for="empIdInput"]');
-        idLabel.textContent = role === "employee"
-            ? (state.currentLanguage === "ta" ? "பணியாளர் எண் (Emp ID)" : "Employee ID (Emp ID)")
-            : (state.currentLanguage === "ta" ? "நடத்துனர் எண் (Cond ID)" : "Conductor ID (Cond ID)");
+        if (role === "employee") {
+            idLabel.textContent = state.currentLanguage === "ta" ? "பணியாளர் எண் (Emp ID)" : "Employee ID (Emp ID)";
+        } else if (role === "conductor") {
+            idLabel.textContent = state.currentLanguage === "ta" ? "நடத்துனர் எண் (Cond ID)" : "Conductor ID (Cond ID)";
+        } else {
+            idLabel.textContent = state.currentLanguage === "ta" ? "நிர்வாகி எண் (Admin ID)" : "Admin ID (Admin ID)";
+        }
     }
+}
+
+function handleLogout() {
+    stopCameraQrScan();
+    state.currentUser = null;
+    handlePortalSwitch();
+    showToast(state.currentLanguage === "ta" ? "வெற்றிகரமாக வெளியேறினீர்கள்." : "Logged out successfully.", true);
 }
 
 // AUTHENTICATION LOGIN HANDLER
@@ -1196,10 +1469,21 @@ function handleLogin(e) {
     e.preventDefault();
     const idVal = document.getElementById("empIdInput").value.trim().toUpperCase();
     const passVal = document.getElementById("passwordInput").value;
+    const captchaVal = document.getElementById("captchaInput").value.trim().toUpperCase();
     const roleSelected = document.getElementById("portalRoleSelector").value;
     const feedback = document.getElementById("loginFeedback");
 
     feedback.classList.add("hidden");
+
+    if (captchaVal !== state.captchaCode) {
+        feedback.classList.remove("hidden");
+        feedback.className = "feedback-msg error-msg-banner text-center";
+        feedback.textContent = state.currentLanguage === "ta"
+            ? "தவறான பாதுகாப்பு குறியீடு (Captcha)! மீண்டும் முயற்சிக்கவும்."
+            : "Invalid Captcha code! Please try again.";
+        generateCaptcha();
+        return;
+    }
 
     if (roleSelected === "employee" && idVal === DEFAULT_EMPLOYEE.id && passVal === "password123") {
         state.currentUser = { id: DEFAULT_EMPLOYEE.id, role: "employee" };
@@ -1209,13 +1493,285 @@ function handleLogin(e) {
         state.currentUser = { id: DEFAULT_CONDUCTOR.id, role: "conductor" };
         showToast(state.currentLanguage === "ta" ? "நடத்துனர் உள்நுழைவு வெற்றிகரமாக முடிந்தது!" : "Conductor login successful!", true);
         handlePortalSwitch();
+    } else if (roleSelected === "admin" && idVal === DEFAULT_ADMIN.id && passVal === "password123") {
+        state.currentUser = { id: DEFAULT_ADMIN.id, role: "admin" };
+        showToast(state.currentLanguage === "ta" ? "நிர்வாகி உள்நுழைவு வெற்றிகரமாக முடிந்தது!" : "Admin login successful!", true);
+        handlePortalSwitch();
     } else {
         feedback.classList.remove("hidden");
         feedback.className = "feedback-msg error-msg-banner text-center";
         feedback.textContent = state.currentLanguage === "ta"
             ? "தவறான குறியீடு அல்லது கடவுச்சொல்! மீண்டும் முயற்சிக்கவும்."
             : "Invalid credentials! Check your ID and password and try again.";
+        generateCaptcha();
     }
+}
+
+// PASS RENEWAL WORKFLOW
+function updateRenewalBadge() {
+    const badge = document.getElementById("renewalStatusBadge");
+    if (!badge) return;
+    const latest = state.renewals[0];
+    if (!latest) {
+        badge.classList.add("hidden");
+        return;
+    }
+    badge.classList.remove("hidden");
+    badge.textContent = latest.status === "pending"
+        ? "⏳ Renewal Pending Admin Approval"
+        : (latest.status === "approved" ? "✅ Renewal Approved" : "❌ Renewal Rejected");
+}
+
+async function requestAnnualRenewal() {
+    const hasPending = state.renewals.some(r => r.status === "pending");
+    if (hasPending) {
+        showToast("A renewal request is already pending Admin approval.", false);
+        return;
+    }
+    const req = {
+        id: "REN-" + Math.random().toString(36).substring(2, 7).toUpperCase(),
+        empId: state.employeeData.id,
+        empName: state.employeeData.name,
+        availableKms: state.employeeData.availableKms,
+        status: "pending",
+        timestamp: Date.now()
+    };
+    state.renewals.unshift(req);
+    addNotification(`Renewal request ${req.id} submitted for ${state.employeeData.name} (${state.employeeData.id}).`, "renewal");
+    await saveStateToDatabase();
+    updateRenewalBadge();
+    showToast("Annual quota renewal request sent to Admin!", true);
+}
+
+// CAMERA QR SCANNER (BarcodeDetector + Graceful Fallback)
+async function startCameraQrScan() {
+    const container = document.getElementById("qrCameraContainer");
+    const video = document.getElementById("qrVideoPreview");
+    const statusEl = document.getElementById("qrScanStatus");
+    if (!container || !video) return;
+
+    container.classList.remove("hidden");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = "Camera API not available in this browser. Use Simulate QR Scan or Pass ID lookup.";
+        return;
+    }
+
+    try {
+        state.qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = state.qrStream;
+        await video.play();
+
+        if ("BarcodeDetector" in window) {
+            const detector = new BarcodeDetector({ formats: ["qr_code"] });
+            const scanLoop = async () => {
+                if (!state.qrStream) return;
+                try {
+                    const codes = await detector.detect(video);
+                    if (codes.length > 0) {
+                        const raw = codes[0].rawValue || "";
+                        const match = raw.match(/PASS:([A-Z0-9-]+)/i);
+                        const passNo = match ? match[1] : raw.trim();
+                        stopCameraQrScan();
+                        verifyPassForConductor(passNo);
+                        return;
+                    }
+                } catch (err) {}
+                requestAnimationFrame(scanLoop);
+            };
+            requestAnimationFrame(scanLoop);
+        } else {
+            statusEl.textContent = "Live camera active (BarcodeDetector unsupported here — use Simulate QR Scan below).";
+        }
+    } catch (err) {
+        statusEl.textContent = "Camera permission denied or unavailable. Use Simulate QR Scan below.";
+    }
+}
+
+function stopCameraQrScan() {
+    if (state.qrStream) {
+        state.qrStream.getTracks().forEach(t => t.stop());
+        state.qrStream = null;
+    }
+    const container = document.getElementById("qrCameraContainer");
+    if (container) container.classList.add("hidden");
+}
+
+// ADMIN PORTAL RENDERING & ACTIONS
+function renderAdminDashboard() {
+    document.getElementById("kpiTotalEmployees").textContent = "1";
+    const activeCount = state.passHistory.filter(p => p.status === "active" || p.status === "verified").length;
+    const pendingRenewals = state.renewals.filter(r => r.status === "pending").length;
+    const totalKmsUsed = state.passHistory
+        .filter(p => p.status !== "cancelled" && p.status !== "revoked")
+        .reduce((acc, p) => acc + (p.totalKms || 0), 0);
+
+    document.getElementById("kpiActivePasses").textContent = activeCount;
+    document.getElementById("kpiPendingRenewals").textContent = pendingRenewals;
+    document.getElementById("kpiTotalKmsUsed").textContent = totalKmsUsed.toLocaleString() + " KM";
+
+    // Tab 1: Renewals
+    const renBody = document.getElementById("adminRenewalsBody");
+    renBody.innerHTML = state.renewals.length === 0
+        ? `<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No renewal requests yet.</td></tr>`
+        : state.renewals.map(r => `
+            <tr>
+                <td><strong>${r.id}</strong></td>
+                <td>${r.empName} (${r.empId})</td>
+                <td>${r.availableKms} KM</td>
+                <td>${new Date(r.timestamp).toLocaleDateString()}</td>
+                <td><span class="status-badge ${r.status === "approved" ? "status-verified" : (r.status === "pending" ? "status-active" : "status-cancelled")}">${r.status.toUpperCase()}</span></td>
+                <td>
+                    ${r.status === "pending"
+                        ? `<button class="action-btn" style="background:var(--primary-green);color:#fff;" onclick="approveRenewal('${r.id}')">Approve</button>
+                           <button class="action-btn btn-cancel-pass" onclick="rejectRenewal('${r.id}')">Reject</button>`
+                        : "-"}
+                </td>
+            </tr>
+        `).join("");
+
+    // Tab 1: All Passes
+    const passesBody = document.getElementById("adminPassesBody");
+    passesBody.innerHTML = state.passHistory.map(p => `
+        <tr>
+            <td><strong>${p.passNo}</strong></td>
+            <td>${p.from.split(" ")[0]} → ${p.to.split(" ")[0]}</td>
+            <td>${p.date}</td>
+            <td>${p.passengers.length}</td>
+            <td>${p.totalKms} KM</td>
+            <td><span class="status-badge status-${p.status === "revoked" ? "cancelled" : p.status}">${p.status.toUpperCase()}</span></td>
+            <td>
+                <button class="action-btn btn-view" onclick="viewPassDetails('${p.passNo}')">View</button>
+                ${(p.status === "active" || p.status === "verified")
+                    ? `<button class="action-btn btn-cancel-pass" onclick="revokePass('${p.passNo}')">Revoke</button>`
+                    : ""}
+            </td>
+        </tr>
+    `).join("");
+
+    // Tab 2: Routes
+    const routesBody = document.getElementById("adminRoutesBody");
+    routesBody.innerHTML = TN_BUS_STOPS.map((s, idx) => `
+        <tr>
+            <td>${idx + 1}</td>
+            <td>${s.name}</td>
+            <td>${s.nameTa}</td>
+            <td>${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</td>
+        </tr>
+    `).join("");
+
+    // Tab 3: Employees & Family
+    const empBody = document.getElementById("adminEmployeesBody");
+    const e = state.employeeData;
+    empBody.innerHTML = `
+        <tr>
+            <td><strong>${e.id}</strong></td>
+            <td>${e.name} (${e.role})</td>
+            <td>${e.branch} (${e.branchCode})</td>
+            <td><strong>${e.availableKms}</strong> / ${e.maxKms} KM</td>
+            <td>${e.family.map(f => `${f.name} (${f.relation}, ${f.age}y)`).join(", ")}</td>
+        </tr>
+    `;
+
+    // Tab 4: Analytics & Anomalies
+    const routeTotals = {};
+    state.passHistory.filter(p => p.status !== "cancelled" && p.status !== "revoked").forEach(p => {
+        const key = `${p.from.split(" ")[0]} → ${p.to.split(" ")[0]}`;
+        routeTotals[key] = (routeTotals[key] || 0) + p.totalKms;
+    });
+    const sortedRoutes = Object.entries(routeTotals).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const maxRouteKm = sortedRoutes.length > 0 ? sortedRoutes[0][1] : 1;
+
+    document.getElementById("routeAnalyticsBars").innerHTML = sortedRoutes.length === 0
+        ? `<p style="color:var(--text-muted);font-size:0.85rem;">No route consumption data yet.</p>`
+        : sortedRoutes.map(([route, kms]) => `
+            <div class="analytics-bar-row">
+                <div class="analytics-bar-label"><span>${route}</span><span>${kms} KM</span></div>
+                <div class="analytics-bar-track"><div class="analytics-bar-fill" style="width:${Math.round((kms / maxRouteKm) * 100)}%"></div></div>
+            </div>
+        `).join("");
+
+    const anomalies = [];
+    if (e.availableKms < e.maxKms * 0.2) {
+        anomalies.push({ level: "high", text: `Low balance for ${e.id}: ${e.availableKms} KM remaining.` });
+    }
+    const cancelledCount = state.passHistory.filter(p => p.status === "cancelled" || p.status === "revoked").length;
+    if (cancelledCount >= 2) {
+        anomalies.push({ level: "medium", text: `${cancelledCount} cancelled/revoked passes detected in registry.` });
+    }
+    if (anomalies.length === 0) {
+        anomalies.push({ level: "low", text: "All systems normal. No anomalies detected." });
+    }
+    document.getElementById("anomalyAlertsList").innerHTML = anomalies.map(a => `
+        <div class="anomaly-item ${a.level === "high" ? "high" : ""}">${a.text}</div>
+    `).join("");
+}
+
+window.approveRenewal = async function(reqId) {
+    const req = state.renewals.find(r => r.id === reqId);
+    if (!req) return;
+    req.status = "approved";
+    state.employeeData.availableKms = state.employeeData.maxKms;
+    addNotification(`Admin approved renewal ${reqId}. ${state.employeeData.id} quota reset to ${state.employeeData.maxKms} KM.`, "approved");
+    await saveStateToDatabase();
+    renderAdminDashboard();
+    showToast(`Renewal ${reqId} approved! Quota reset to ${state.employeeData.maxKms} KM.`, true);
+};
+
+window.rejectRenewal = async function(reqId) {
+    const req = state.renewals.find(r => r.id === reqId);
+    if (!req) return;
+    req.status = "rejected";
+    addNotification(`Admin rejected renewal request ${reqId}.`, "rejected");
+    await saveStateToDatabase();
+    renderAdminDashboard();
+    showToast(`Renewal ${reqId} rejected.`, false);
+};
+
+window.revokePass = async function(passNo) {
+    const pass = state.passHistory.find(p => p.passNo === passNo);
+    if (!pass) return;
+    pass.status = "revoked";
+    addNotification(`Admin revoked pass ${passNo}.`, "revoked");
+    await saveStateToDatabase();
+    renderAdminDashboard();
+    showToast(`Pass ${passNo} revoked by Admin.`, false);
+};
+
+function printAuditReport() {
+    const totalKms = state.passHistory.filter(p => p.status !== "cancelled" && p.status !== "revoked").reduce((a, b) => a + b.totalKms, 0);
+    const w = window.open("", "_blank", "width=800,height=650");
+    w.document.write(`
+        <html><head><title>TNSTC Annual System Audit Report</title>
+        <style>body{font-family:sans-serif;padding:24px;} table{width:100%;border-collapse:collapse;margin-top:16px;} th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px;} th{background:#005f34;color:#fff;}</style>
+        </head><body>
+        <h2>Tamil Nadu State Transport Corporation (TNSTC)</h2>
+        <h3>Annual Bus Pass System Audit Report (${new Date().toLocaleDateString()})</h3>
+        <p><strong>Employee:</strong> ${state.employeeData.name} (${state.employeeData.id}) | <strong>Remaining Quota:</strong> ${state.employeeData.availableKms} / ${state.employeeData.maxKms} KM | <strong>Total Consumed:</strong> ${totalKms} KM</p>
+        <table><thead><tr><th>Pass No</th><th>Route</th><th>Date</th><th>Passengers</th><th>KMs</th><th>Status</th></tr></thead><tbody>
+        ${state.passHistory.map(p => `<tr><td>${p.passNo}</td><td>${p.from} → ${p.to}</td><td>${p.date}</td><td>${p.passengers.length}</td><td>${p.totalKms}</td><td>${p.status.toUpperCase()}</td></tr>`).join("")}
+        </tbody></table>
+        <script>window.onload=function(){window.print();}</script></body></html>
+    `);
+    w.document.close();
+}
+
+function exportDatabaseBackup() {
+    const backup = {
+        exportedAt: new Date().toISOString(),
+        employeeData: state.employeeData,
+        passHistory: state.passHistory,
+        journeys: state.journeys,
+        renewals: state.renewals,
+        notifications: state.notifications
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tnstc_pass_db_backup_${new Date().toISOString().split("T")[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Database backup exported (JSON)!", true);
 }
 
 // INITIALIZER LISTENERS
@@ -1232,7 +1788,89 @@ document.addEventListener("DOMContentLoaded", async function() {
     document.getElementById("portalRoleSelector").addEventListener("change", handlePortalSwitch);
     document.getElementById("loginForm").addEventListener("submit", handleLogin);
     document.getElementById("passGeneratorForm").addEventListener("submit", triggerPassGenerationFlow);
-    document.getElementById("verifyPassBtn").addEventListener("click", verifyPassForConductor);
+    document.getElementById("verifyPassBtn").addEventListener("click", () => verifyPassForConductor());
+
+    // Captcha, Logout & Notifications
+    document.getElementById("refreshCaptchaBtn").addEventListener("click", generateCaptcha);
+    document.getElementById("logoutBtn").addEventListener("click", handleLogout);
+    document.getElementById("notifBellBtn").addEventListener("click", () => {
+        document.getElementById("notifDropdown").classList.toggle("hidden");
+    });
+    document.getElementById("markAllReadBtn").addEventListener("click", async () => {
+        state.notifications.forEach(n => n.read = true);
+        renderNotifications();
+        await saveStateToDatabase();
+    });
+
+    // Employee Annual Renewal
+    document.getElementById("requestRenewalBtn").addEventListener("click", requestAnnualRenewal);
+
+    // Conductor QR Scanner
+    document.getElementById("startQrScanBtn").addEventListener("click", startCameraQrScan);
+    document.getElementById("stopQrScanBtn").addEventListener("click", stopCameraQrScan);
+    document.getElementById("simulateQrScanBtn").addEventListener("click", () => {
+        const selectedPass = document.getElementById("quickQrPassSelect").value;
+        if (!selectedPass) {
+            showToast("Please select a pass to simulate QR scan.", false);
+            return;
+        }
+        verifyPassForConductor(selectedPass);
+    });
+
+    // Admin Tabs
+    document.querySelectorAll(".admin-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll(".admin-tab-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            const tab = btn.dataset.tab;
+            document.getElementById("adminTabApprovals").classList.toggle("hidden", tab !== "approvals");
+            document.getElementById("adminTabRoutes").classList.toggle("hidden", tab !== "routes");
+            document.getElementById("adminTabEmployees").classList.toggle("hidden", tab !== "employees");
+            document.getElementById("adminTabAnalytics").classList.toggle("hidden", tab !== "analytics");
+        });
+    });
+
+    // Admin Add Bus Stop
+    document.getElementById("addStopForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("newStopNameEn").value.trim();
+        const nameTa = document.getElementById("newStopNameTa").value.trim();
+        const lat = parseFloat(document.getElementById("newStopLat").value);
+        const lng = parseFloat(document.getElementById("newStopLng").value);
+        if (!name || isNaN(lat) || isNaN(lng)) return;
+        const stop = { name, nameTa: nameTa || name, lat, lng };
+        TN_BUS_STOPS.push(stop);
+        await tnstcDB.put("routes", stop);
+        e.target.reset();
+        renderAdminDashboard();
+        showToast(`Bus stop "${name}" added to route registry!`, true);
+    });
+
+    // Admin Add Family Member
+    document.getElementById("addFamilyForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("newFamName").value.trim();
+        const relation = document.getElementById("newFamRelation").value;
+        const age = parseInt(document.getElementById("newFamAge").value, 10);
+        if (!name || isNaN(age)) return;
+        const relTaMap = { Spouse: "துணைவர்", Son: "மகன்", Daughter: "மகள்", Mother: "தாய்", Father: "தந்தை" };
+        state.employeeData.family.push({
+            id: "fam" + Date.now(),
+            name,
+            relation,
+            relationTa: relTaMap[relation] || relation,
+            age,
+            gender: (relation === "Mother" || relation === "Daughter") ? "Female" : "Male",
+            photo: "👤"
+        });
+        await saveStateToDatabase();
+        e.target.reset();
+        renderAdminDashboard();
+        showToast(`Family member "${name}" added!`, true);
+    });
+
+    document.getElementById("printAuditBtn").addEventListener("click", printAuditReport);
+    document.getElementById("exportBackupBtn").addEventListener("click", exportDatabaseBackup);
 
     // Travel & Optional Return Date Listeners
     const today = new Date().toISOString().split("T")[0];
@@ -1274,6 +1912,7 @@ document.addEventListener("DOMContentLoaded", async function() {
     // Optional TNSTC Bus Booking toggle
     document.getElementById("bookBusCheck").addEventListener("change", function() {
         document.getElementById("busBookingOptions").classList.toggle("hidden", !this.checked);
+        if (this.checked) renderBusSeatMap();
     });
 
     // 6-box OTP Auto-Advance, Backspace & Paste Handling
@@ -1325,4 +1964,142 @@ document.addEventListener("DOMContentLoaded", async function() {
 
     applyLanguage(state.currentLanguage);
     handlePortalSwitch();
+    initChatbot();
 });
+
+// INTERACTIVE TNSTC BUS SEAT MAP
+window.selectedManualSeats = [];
+
+function renderBusSeatMap() {
+    const grid = document.getElementById("busSeatMapGrid");
+    const label = document.getElementById("selectedSeatsLabel");
+    if (!grid) return;
+
+    const layout = [
+        "1W", "2A", "3A", "4W",
+        "5W", "6A", "7A", "8W",
+        "9W", "10A", "11A", "12W",
+        "13W", "14A", "15A", "16W"
+    ];
+    const occupied = new Set(["2A", "6A", "9W", "14A"]);
+    grid.innerHTML = "";
+    window.selectedManualSeats = [];
+
+    const updateLabel = () => {
+        if (label) {
+            label.textContent = window.selectedManualSeats.length > 0
+                ? `Selected: ${window.selectedManualSeats.join(", ")}`
+                : "Auto-assign or click seats";
+        }
+    };
+    updateLabel();
+
+    layout.forEach(seat => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "bus-seat-btn" + (occupied.has(seat) ? " occupied" : "");
+        btn.textContent = seat;
+        btn.disabled = occupied.has(seat);
+        btn.addEventListener("click", () => {
+            const maxSeats = Math.max(1, document.querySelectorAll('input[name="passTraveler"]:checked').length);
+            const idx = window.selectedManualSeats.indexOf(seat);
+            if (idx >= 0) {
+                window.selectedManualSeats.splice(idx, 1);
+                btn.classList.remove("selected");
+            } else {
+                if (window.selectedManualSeats.length >= maxSeats) {
+                    const removed = window.selectedManualSeats.shift();
+                    const prevBtn = Array.from(grid.children).find(b => b.textContent === removed);
+                    if (prevBtn) prevBtn.classList.remove("selected");
+                }
+                window.selectedManualSeats.push(seat);
+                btn.classList.add("selected");
+            }
+            updateLabel();
+        });
+        grid.appendChild(btn);
+    });
+}
+
+// FLOATING TNSTC AI SMART ASSISTANT (BILINGUAL)
+function initChatbot() {
+    const fab = document.getElementById("tnstcChatbotBtn");
+    const panel = document.getElementById("tnstcChatbotPanel");
+    const closeBtn = document.getElementById("closeChatbotBtn");
+    const form = document.getElementById("chatbotForm");
+    const input = document.getElementById("chatbotInput");
+    const msgs = document.getElementById("chatbotMessages");
+    if (!fab || !panel) return;
+
+    const appendMsg = (text, isUser) => {
+        const div = document.createElement("div");
+        div.className = `chat-msg ${isUser ? "chat-user" : "chat-bot"}`;
+        div.innerHTML = text;
+        msgs.appendChild(div);
+        msgs.scrollTop = msgs.scrollHeight;
+    };
+
+    const handleQuery = (raw) => {
+        const q = raw.trim();
+        if (!q) return;
+        appendMsg(q, true);
+        const low = q.toLowerCase();
+        const isTa = state.currentLanguage === "ta";
+
+        if (low.includes("km") || low.includes("balance") || low.includes("quota") || q.includes("கி.மீ")) {
+            const avail = state.employeeData ? state.employeeData.availableKms : 8500;
+            const max = state.employeeData ? state.employeeData.maxKms : 8500;
+            appendMsg(isTa
+                ? `உங்கள் மீதமுள்ள பயண கிலோமீட்டர்: <strong>${avail} / ${max} கி.மீ</strong>.`
+                : `Your available travel balance is <strong>${avail} / ${max} KM</strong>.`, false);
+            return;
+        }
+
+        if (low.includes("active") || low.includes("pass") || q.includes("அட்டை")) {
+            const active = (state.passHistory || []).filter(p => p.status === "active");
+            if (active.length === 0) {
+                appendMsg(isTa ? "செயலில் உள்ள பயண அட்டைகள் எதுவும் இல்லை." : "You currently have no active passes.", false);
+            } else {
+                const list = active.slice(0, 3).map(p => `• <strong>${p.passNo}</strong> (${p.from.split(" ")[0]} → ${p.to.split(" ")[0]})`).join("<br>");
+                appendMsg((isTa ? "செயலில் உள்ள அட்டைகள்:<br>" : "Your active passes:<br>") + list, false);
+            }
+            return;
+        }
+
+        const routeMatch = low.match(/(?:book|from)\s+([a-z]+)\s+to\s+([a-z]+)/i) || low.match(/([a-z]+)\s+to\s+([a-z]+)/i);
+        if (routeMatch) {
+            const fromQ = routeMatch[1];
+            const toQ = routeMatch[2];
+            const fromStop = TN_BUS_STOPS.find(s => s.name.toLowerCase().includes(fromQ));
+            const toStop = TN_BUS_STOPS.find(s => s.name.toLowerCase().includes(toQ));
+            if (fromStop && toStop) {
+                const fIn = document.getElementById("fromStopInput");
+                const tIn = document.getElementById("toStopInput");
+                if (fIn && tIn) {
+                    fIn.value = isTa ? fromStop.nameTa : fromStop.name;
+                    fIn.setAttribute("data-stop-name", fromStop.name);
+                    tIn.value = isTa ? toStop.nameTa : toStop.name;
+                    tIn.setAttribute("data-stop-name", toStop.name);
+                    updateCostPreview();
+                }
+                appendMsg(`✅ Route filled: <strong>${fromStop.name} → ${toStop.name}</strong>. Select family members & date to book!`, false);
+                return;
+            }
+        }
+
+        appendMsg(isTa
+            ? "வணக்கம்! 'Remaining KM', 'Active passes' அல்லது 'Book Chennai to Madurai' எனக் கேட்டுப் பாருங்கள்."
+            : "I can help with <strong>Remaining KM</strong>, <strong>Active Passes</strong>, or auto-filling routes like <em>\"Book Chennai to Madurai\"</em>.", false);
+    };
+
+    fab.addEventListener("click", () => panel.classList.toggle("hidden"));
+    closeBtn.addEventListener("click", () => panel.classList.add("hidden"));
+    form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        handleQuery(input.value);
+        input.value = "";
+    });
+    document.querySelectorAll(".chat-chip").forEach(chip => {
+        chip.addEventListener("click", () => handleQuery(chip.getAttribute("data-query")));
+    });
+}
